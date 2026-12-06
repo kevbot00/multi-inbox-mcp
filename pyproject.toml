@@ -1,0 +1,44 @@
+[project]
+name = "multi-inbox-mcp"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Kevin Yang" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "fastmcp>=4.2.7",
+    "google-api-python-client>=2.203.0",
+    "google-auth-oauthlib>=1.5.0",
+    "imap-tools>=1.16.0",
+    "pydantic>=2.14.4",
+    "python-dotenv>=1.2.4",
+]
+
+[project.scripts]
+multi-inbox-mcp = "multi_inbox_mcp:main"
+
+[build-system]
+requires = ["uv_build>=0.13.13,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-cov>=7.1.0",
+    "ruff>=0.17.6",
+]
+
+[tool.ruff]
+indent-width = 2
+line-length = 100
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--cov=multi_inbox_mcp --cov-report=term-missing --cov-fail-under=80"
+
+[tool.mypy]
+python_version = "3.13"
+ignore_missing_imports = true
