@@ -100,3 +100,17 @@ def test_expired_token_is_refreshed_and_saved(gmail_api, tmp_path):
 
   creds.refresh.assert_called_once()
   assert json.loads(token.read_text()) == {"token": "new"}
+
+
+def test_get_message_falls_back_to_html(gmail_api):
+  messages, _ = gmail_api
+  html_only = {
+    **METADATA,
+    "payload": {
+      **METADATA["payload"],
+      "mimeType": "text/html",
+      "body": {"data": b64("<p>Thanks for applying</p><style>p{}</style>")},
+    },
+  }
+  messages.get.return_value.execute.return_value = html_only
+  assert GmailProvider("gmail-1", "token.json").get_message("abc").body == "Thanks for applying"

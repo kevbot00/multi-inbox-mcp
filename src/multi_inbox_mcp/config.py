@@ -11,8 +11,12 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 TOKENS = PROJECT_ROOT / "tokens"
 
 
-def load_accounts() -> dict[str, EmailProvider]:
+def load_env() -> None:
   load_dotenv(PROJECT_ROOT / ".env")
+
+
+def load_accounts() -> dict[str, EmailProvider]:
+  load_env()
   providers: list[EmailProvider] = [
     GmailProvider("gmail-1", str(TOKENS / "token_gmail-1.json")),
     GmailProvider("gmail-2", str(TOKENS / "token_gmail-2.json")),

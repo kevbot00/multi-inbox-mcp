@@ -1,12 +1,15 @@
+import os
 from datetime import UTC, datetime
 
 from fastmcp import FastMCP
 
+from multi_inbox_mcp.auth import build_auth
 from multi_inbox_mcp.config import load_accounts
 from multi_inbox_mcp.models import Message, SearchAllResult, SendResult
 from multi_inbox_mcp.providers.base import EmailProvider
 
-mcp = FastMCP("multi-inbox")
+_auth, _middleware = build_auth()
+mcp = FastMCP("multi-inbox", auth=_auth, middleware=_middleware)
 _accounts: dict[str, EmailProvider] | None = None
 
 
@@ -45,7 +48,7 @@ def search_all(query: str = "", limit: int = 5) -> SearchAllResult:
   for alias, provider in accounts().items():
     try:
       messages.extend(provider.search(query, limit))
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - one failing inbox must not break the others
       errors[alias] = str(e)
   oldest = datetime.min.replace(tzinfo=UTC)
   messages.sort(key=lambda m: m.date or oldest, reverse=True)
@@ -70,5 +73,13 @@ def send_email(account: str, to: str, subject: str, body: str, confirm: bool = F
   return _provider(account).send(to, subject, body)
 
 
+def main() -> None:
+  """Local: stdio for Claude Desktop. Remote: MCP_TRANSPORT=http."""
+  if os.environ.get("MCP_TRANSPORT") == "http":
+    mcp.run(transport="http", host="0.0.0.0", port=int(os.environ.get("PORT", "8000")))
+  else:
+    mcp.run()
+
+
 if __name__ == "__main__":
-  mcp.run()
+  main()

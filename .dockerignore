@@ -1,0 +1,19 @@
+# Secrets never go into the image. They are passed in at runtime.
+.env
+client_secret*.json
+tokens/
+*.db
+
+# Local and build clutter
+.git
+.github
+.venv
+__pycache__
+*.py[oc]
+.coverage
+htmlcov
+.pytest_cache
+.mypy_cache
+.ruff_cache
+tests
+scripts

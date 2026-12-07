@@ -1,6 +1,8 @@
 import base64
+import re
 from datetime import UTC, datetime
 from email.message import EmailMessage
+from html import unescape
 from pathlib import Path
 
 from google.auth.transport.requests import Request
@@ -33,15 +35,25 @@ class GmailProvider(EmailProvider):
     return {h["name"]: h["value"] for h in payload.get("headers", [])}
 
   @staticmethod
-  def _plain_text(payload: dict) -> str:
-    """Find the text/plain part of a message and decode it."""
-    if payload.get("mimeType") == "text/plain" and payload.get("body", {}).get("data"):
+  def _find_part(payload: dict, mime_type: str) -> str:
+    """Find the first part of the given type and decode it."""
+    if payload.get("mimeType") == mime_type and payload.get("body", {}).get("data"):
       return base64.urlsafe_b64decode(payload["body"]["data"]).decode("utf-8", "replace")
     for part in payload.get("parts", []):
-      text = GmailProvider._plain_text(part)
+      text = GmailProvider._find_part(part, mime_type)
       if text:
         return text
     return ""
+
+  @staticmethod
+  def _body_text(payload: dict) -> str:
+    """Prefer plain text; fall back to HTML with the tags stripped."""
+    text = GmailProvider._find_part(payload, "text/plain")
+    if text:
+      return text
+    html = GmailProvider._find_part(payload, "text/html")
+    html = re.sub(r"(?is)<(script|style).*?</\1>", "", html)
+    return " ".join(unescape(re.sub(r"<[^>]+>", " ", html)).split())
 
   def _to_message(self, raw: dict, include_body: bool) -> Message:
     headers = self._headers(raw["payload"])
@@ -53,7 +65,7 @@ class GmailProvider(EmailProvider):
       subject=headers.get("Subject", ""),
       date=datetime.fromtimestamp(int(raw["internalDate"]) / 1000, tz=UTC),
       snippet=raw.get("snippet", ""),
-      body=self._plain_text(raw["payload"]) if include_body else None,
+      body=self._body_text(raw["payload"]) if include_body else None,
     )
 
   def search(self, query: str, limit: int = 10) -> list[Message]:
