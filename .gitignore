@@ -11,6 +11,8 @@ wheels/
 
 # Secrets
 .env
+.env.*
+!.env.example
 *.db
 client_secret*.json
 token*.json

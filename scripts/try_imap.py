@@ -8,8 +8,8 @@ load_dotenv()
 
 zoho = ImapProvider(
   alias="zoho",
-  user=os.environ["ZOHO_USER"],
-  password=os.environ["ZOHO_APP_PASSWORD"],
+  user=os.environ["ZOHO_USER_1"],
+  password=os.environ["ZOHO_APP_PASSWORD_1"],
   imap_host="imappro.zoho.com",
   smtp_host="smtppro.zoho.com",
 )

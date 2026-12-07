@@ -42,43 +42,58 @@ Requirements: Python 3.13 and [uv](https://docs.astral.sh/uv/).
 git clone https://github.com/kevbot00/multi-inbox-mcp.git
 cd multi-inbox-mcp
 uv sync
+cp .env.example .env
 ```
+
+Add as many accounts as you like. Each one gets an alias, which is how Claude refers to it.
 
 **Gmail.** Create a Google Cloud project, enable the Gmail API, set up the OAuth consent screen with your addresses as test users, and create a *Desktop app* OAuth client. Save its JSON as `client_secret.json` in the project root, then sign in once per account:
 
 ```bash
-uv run scripts/gmail_auth.py gmail-1 you@gmail.com
-uv run scripts/gmail_auth.py gmail-2 other@gmail.com
+uv run scripts/gmail_auth.py personal you@gmail.com
+uv run scripts/gmail_auth.py school you@school.edu
 ```
 
-**IMAP (Zoho).** Turn on IMAP in your mail settings, create an app-specific password, and add it to `.env`:
+Each sign-in saves `tokens/token_<alias>.json`, and every token file in that folder becomes an account.
+
+**Zoho.** Turn on IMAP in Zoho Mail, create an app-specific password, and add a numbered set per mailbox to `.env`:
 
 ```bash
-ZOHO_USER=you@yourdomain.com
-ZOHO_APP_PASSWORD=your-app-password
+ZOHO_USER_1=you@yourdomain.com
+ZOHO_APP_PASSWORD_1=your-app-password
+ZOHO_ALIAS_1=work                # optional, defaults to zoho-1
 ```
 
-Accounts are defined in `src/multi_inbox_mcp/config.py`. Try it:
+Add `ZOHO_USER_2`, `ZOHO_APP_PASSWORD_2` and so on for more. `.env.example` lists every option.
+
+Check what's connected and try a search:
 
 ```bash
+uv run fastmcp call src/multi_inbox_mcp/server.py list_accounts
 uv run fastmcp call src/multi_inbox_mcp/server.py search_all
 uv run fastmcp dev inspector src/multi_inbox_mcp/server.py
 ```
 
 ### Use it in Claude Desktop
 
-Add this to `claude_desktop_config.json` and restart Claude Desktop:
+This server is built to run locally. Add it to `claude_desktop_config.json` and restart Claude Desktop. Use the full path to `uv` (run `which uv`), since Claude Desktop doesn't load your shell's PATH:
 
 ```json
 {
   "mcpServers": {
     "multi-inbox": {
-      "command": "uv",
+      "command": "/opt/homebrew/bin/uv",
       "args": ["--directory", "/path/to/multi-inbox-mcp", "run", "python", "-m", "multi_inbox_mcp.server"]
     }
   }
 }
 ```
+
+> **Note:** while the Google app is in Testing mode, Gmail tokens expire after 7 days. Run `gmail_auth.py` again for that account when it stops working.
+
+### Optional: HTTP mode with GitHub sign-in
+
+Set `MCP_TRANSPORT=http` to serve over HTTP instead of stdio. With `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` and `ALLOWED_GITHUB_USERS` set, every request needs a GitHub sign-in from an allowed account. The server refuses to start if GitHub is configured without an allowlist. A `Dockerfile` is included.
 
 ## Design decisions
 
@@ -87,7 +102,9 @@ Add this to `claude_desktop_config.json` and restart Claude Desktop:
 - **Sending needs confirmation.** `send_email` returns a "not sent" result unless `confirm=true`, and its description tells Claude to show the draft first. The safety check lives in code, not only in the prompt.
 - **One broken inbox doesn't break search.** `search_all` collects per-account errors and still returns results from the others.
 - **Clean text for the model.** A Pydantic validator decodes HTML entities and strips the invisible preview padding marketing emails use, so Claude doesn't spend tokens on it.
+- **Accounts from config, not code.** Gmail accounts are discovered from token files and Zoho accounts from numbered env vars, so adding an inbox needs no code change.
 - **Lazy account loading.** Accounts load on first use, so tests and CI import the server without any secrets.
+- **Authentication vs authorization.** In HTTP mode, GitHub proves who you are and an allowlist decides who gets in. Signing in alone is not enough.
 
 ## Testing
 
@@ -100,7 +117,6 @@ Unit tests mock the Gmail API, IMAP and SMTP, so no real inbox is touched. CI ru
 ## Roadmap
 
 - [ ] Encrypted token storage
-- [ ] Remote HTTP transport with OAuth, deployed for use from Claude on the web and mobile
 - [ ] Outlook via Microsoft Graph
 - [ ] Translate common Gmail search syntax (like `is:unread`) for IMAP accounts
 - [ ] Search inboxes in parallel
